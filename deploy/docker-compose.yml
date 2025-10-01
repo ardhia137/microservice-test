@@ -1,0 +1,89 @@
+version: "3.9"
+services:
+  mongo:
+    image: mongo:7
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  auth-service:
+    image: golang:1.22
+    container_name: auth-service
+    working_dir: /app/auth-service
+    volumes:
+      - ../:/app
+    command: go run ./cmd/auth/main.go
+    environment:
+      APP_NAME: auth-service
+      HTTP_PORT: "8081"
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: appdb
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      JWT_SECRET: supersecret-change-me
+      JWT_EXPIRES_MIN: "60"
+    depends_on:
+      - mongo
+      - redis
+      - rabbitmq
+    ports:
+      - "8081:8081"
+
+  user-service:
+    image: golang:1.22
+    container_name: user-service
+    working_dir: /app/user-service
+    volumes:
+      - ../:/app
+    command: go run ./cmd/user/main.go
+    environment:
+      APP_NAME: user-service
+      HTTP_PORT: "8082"
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: appdb
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      JWT_SECRET: supersecret-change-me
+      JWT_EXPIRES_MIN: "60"
+    depends_on:
+      - mongo
+      - redis
+      - rabbitmq
+    ports:
+      - "8082:8082"
+
+  api-gateway:
+    image: golang:1.22
+    container_name: api-gateway
+    working_dir: /app/api-gateway
+    volumes:
+      - ../:/app
+    command: go run ./cmd/gateway/main.go
+    environment:
+      HTTP_PORT: "8080"
+      AUTH_UPSTREAM: http://auth-service:8081
+      USER_UPSTREAM: http://user-service:8082
+      JWT_SECRET: supersecret-change-me
+    depends_on:
+      - auth-service
+      - user-service
+    ports:
+      - "8080:8080"
+
+volumes:
+  mongo_data:

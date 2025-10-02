@@ -8,6 +8,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"microservice-test/auth-service/internal/model"
 	"microservice-test/auth-service/internal/repo"
+	"github.com/streadway/amqp"  
 	jwtc "microservice-test/pkg/common/jwt"
 	rmq "microservice-test/pkg/common/rabbitmq"
 	"time"
@@ -18,29 +19,32 @@ type AuthService struct {
 	JWTSecret  string
 	JWTExpMin  int64
 	Redis      *redis.Client
-	RMQChannel RabbitChannel
+	RMQ       *amqp.Channel 
 }
 
 type RabbitChannel interface {
 	Publish(exchange, key string, mandatory, immediate bool, msg []byte) error
 }
-
 func (a *AuthService) Register(ctx context.Context, email, name, pass string) (*model.User, error) {
-	if _, err := a.Repo.FindByEmail(ctx, email); err == nil {
-		return nil, errors.New("email already used")
-	}
-	hash, _ := bcrypt.GenerateFromPassword([]byte(pass), bcrypt.DefaultCost)
-	u := &model.User{Email: email, Name: name, PasswordHash: string(hash), Roles: []string{"user"}}
-	if err := a.Repo.Create(ctx, u); err != nil {
-		return nil, err
-	}
-	// publish event
-	evt := map[string]any{"id": u.ID, "email": u.Email, "name": u.Name}
-	b, _ := json.Marshal(evt)
-	if err := rmq.Publish(a.RMQChannel.(*rmqChannel).ch, "user.registered", b); err != nil { /* log */
-	}
-	return u, nil
+    if _, err := a.Repo.FindByEmail(ctx, email); err == nil {
+        return nil, errors.New("email already used")
+    }
+    hash, _ := bcrypt.GenerateFromPassword([]byte(pass), bcrypt.DefaultCost)
+    u := &model.User{Email: email, Name: name, PasswordHash: string(hash), Roles: []string{"user"}}
+    if err := a.Repo.Create(ctx, u); err != nil {
+        return nil, err
+    }
+
+    // publish event
+    evt := map[string]any{"id": u.ID, "email": u.Email, "name": u.Name}
+    b, _ := json.Marshal(evt)
+    if err := rmq.Publish(a.RMQ, "user.registered", b); err != nil {
+        // TODO: log error (tidak fatal untuk flow register)
+    }
+
+    return u, nil
 }
+
 
 func (a *AuthService) Login(ctx context.Context, email, pass string) (string, string, error) {
 	u, err := a.Repo.FindByEmail(ctx, email)
@@ -72,5 +76,3 @@ func (a *AuthService) IsBlacklisted(ctx context.Context, jti string) bool {
 	return err == nil
 }
 
-// rmqChannel wraps amqp.Channel for dependency inversion
-type rmqChannel struct{ ch *rmq.ChannelShim }

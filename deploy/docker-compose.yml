@@ -1,4 +1,4 @@
-version: "3.9"
+
 services:
   mongo:
     image: mongo:7
@@ -22,12 +22,12 @@ services:
       - "15672:15672"
 
   auth-service:
-    image: golang:1.22
+    image: golang:1.23
     container_name: auth-service
     working_dir: /app/auth-service
     volumes:
       - ../:/app
-    command: go run ./cmd/auth/main.go
+    command: go run ./cmd/main.go
     environment:
       APP_NAME: auth-service
       HTTP_PORT: "8081"
@@ -45,7 +45,7 @@ services:
       - "8081:8081"
 
   user-service:
-    image: golang:1.22
+    image: golang:1.23
     container_name: user-service
     working_dir: /app/user-service
     volumes:
@@ -68,7 +68,7 @@ services:
       - "8082:8082"
 
   api-gateway:
-    image: golang:1.22
+    image: golang:1.23
     container_name: api-gateway
     working_dir: /app/api-gateway
     volumes:

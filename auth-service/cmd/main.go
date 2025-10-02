@@ -36,10 +36,16 @@ func main() {
 	}
 	ch, _ := rmqCli.Channel()
 	_ = rmq.DeclareUserExchange(ch)
-
+	
 	repository := repo.NewUserRepo(db)
-	svc := &service.AuthService{Repo: repository, JWTSecret: cfg.JWTSecret, JWTExpMin: cfg.JWTExpiresMin, Redis: redis}
-
+	svc := &service.AuthService{
+		Repo:      repository,
+		JWTSecret: cfg.JWTSecret,
+		JWTExpMin: cfg.JWTExpiresMin,
+		Redis:     redis,
+		RMQ:       ch, // inject *amqp.Channel langsung
+	}
+	
 	r := gin.Default()
 
 	// Swagger

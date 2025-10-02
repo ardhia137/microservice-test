@@ -24,8 +24,15 @@ func DeclareUserExchange(ch *amqp.Channel) error {
 
 // Publish helper
 func Publish(ch *amqp.Channel, routingKey string, body []byte) error {
-	return ch.Publish(ExchangeUser, routingKey, false, false, amqp.Publishing{
-		ContentType: "application/json",
-		Body:        body,
-	})
+    return ch.Publish(
+        ExchangeUser,
+        routingKey,
+        false,
+        false,
+        amqp.Publishing{
+            ContentType: "application/json",
+            Body:        body,
+        },
+    )
 }
+
